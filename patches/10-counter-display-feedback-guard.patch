@@ -46,32 +46,26 @@
  
 --- a/afrd.c
 +++ b/afrd.c
-@@ -6342,3 +6342,21 @@
- 				}
- 
- 				/* Счётчик кадров AV1-тракта завышен на ~5 % (§14.2): 24 к/с
-+ 
-+ 				/* Счётчик, подтверждённый двумя полями декодера, не должен
-+ 				 * отменяться удвоенной оценкой, совпавшей с текущей частотой
-+ 				 * дисплея. На текущем режиме слой уже не различает cadence.
-+ 				 * AV1 исключён: его объявленные поля на этом тракте ненадёжны. */
-+ 				if (fast_applied && (fast_class > 0) && !strstr (v0.device, "av1"))
-+ 				{
-+ 					int display_hz = atv14_mode_hz (plat, cur_sf_id);
-+ 					int guarded_hz = fps_guard_counter_display_double (
-+ 						hz, display_hz, fast_class, (int) v0.decl_fps,
-+ 						v0.decl_dur);
-+ 					if (guarded_hz != hz)
-+ 					{
-+ 						trace (0, "замер " HZ_FMT " Гц похож на удвоение "
-+ 						       "дисплея " HZ_FMT " Гц; frame rate и frame dur "
-+ 						       "подтверждают " HZ_FMT " Гц — сохраняю решение\n",
-+ 						       HZ_ARGS (hz), HZ_ARGS (display_hz),
-+ 						       HZ_ARGS (guarded_hz));
-+ 						hz = guarded_hz;
-+ 					}
-+ 				}
-+ 
+@@ -6344,1 +6344,19 @@
++				/* Keep the verified rate when both decoder fields agree and
++				 * the new measurement is a display-synchronous 2x value. */
++				if (fast_applied && (fast_class > 0) && !strstr (v0.device, "av1"))
++				{
++					int display_hz = atv14_mode_hz (plat, cur_sf_id);
++					int guarded_hz = fps_guard_counter_display_double (
++						hz, display_hz, fast_class, (int) v0.decl_fps,
++						v0.decl_dur);
++					if (guarded_hz != hz)
++					{
++						trace (0, "счётчик " HZ_FMT " Гц удвоен относительно дисплея "
++						       HZ_FMT " Гц; frame rate и frame dur подтверждают "
++						       HZ_FMT " Гц — сохраняю решение\n",
++						       HZ_ARGS (hz), HZ_ARGS (display_hz),
++						       HZ_ARGS (guarded_hz));
++						hz = guarded_hz;
++					}
++				}
++
  				/* Счётчик кадров AV1-тракта завышен на ~5 % (§14.2): 24 к/с
 --- /dev/null
 +++ b/tests/test_fps_counter_display_guard.c
