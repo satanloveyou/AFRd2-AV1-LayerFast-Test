@@ -12,10 +12,10 @@
  #endif
 --- a/fps_class.c
 +++ b/fps_class.c
-@@ -557,2 +557,31 @@
+@@ -557,3 +557,31 @@
  	return ga != gb;
  }
-+
+ 
 +/* Prevent a display-paced counter from overturning a confirmed fast decision.
 + * Both decoder declarations must agree with the accepted rate, and the
 + * measured value must be close to exactly twice the current display rate. */
