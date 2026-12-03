@@ -1,13 +1,6 @@
 --- a/afrd.c
 +++ b/afrd.c
-@@ -5085,6 +5085,7 @@
- 				if (!own_reset)
- 				{
-+					cadence_expect_ms = 0;
- 					seq_new_video (&seq);
- 					/* Сверка источников относится к текущему видео: у нового
- 					 * счётчик и подача — другие числа, а «сообщили один раз»
-@@ -2087,6 +2088,42 @@
+@@ -2087,6 +2087,43 @@
  		return -1;
  	}
  
@@ -61,22 +54,14 @@
  	display_mode_t best;
  	char nm [32];
  	int mhz = 0;
-@@ -5105,6 +5142,7 @@
+@@ -5085,6 +5122,7 @@
  				if (!own_reset)
  				{
 +					cadence_expect_ms = 0;
  					seq_new_video (&seq);
  					/* Сверка источников относится к текущему видео: у нового
  					 * счётчик и подача — другие числа, а «сообщили один раз»
-@@ -6095,6 +6133,8 @@
- 					else if ((dclass > 0) && !counter_pending)
- 					{
-+						/* Сразу задаём период контента: таймер подачи может сработать
-+						 * раньше первого полного замера огибающей. */
-+						cadence_expect_ms = (256000 + dclass / 2) / dclass;
- 						int w = 1920, h = 1080;
- 						int cur = atv_current_target (plat, &w, &h);
-@@ -5610,6 +5650,12 @@
+@@ -5611,6 +5649,12 @@
  			int pm = 0, md = 0, gap = 0;
  			int gap_thr = cfg_get_int ("fps.feed.gap.pct", 10);
  			int expect_ms = cadence_expect_ms;
@@ -86,6 +71,13 @@
 +				goto cadence_done;
 +			}
  			int verdict = atv14_cadence_verdict (expect_ms, &pm, &md, &gap);
+@@ -6103,6 +6147,8 @@
+ 					else if ((dclass > 0) && !counter_pending)
+ 					{
++						/* Таймер подачи может сработать до первого полного замера. */
++						cadence_expect_ms = (256000 + dclass / 2) / dclass;
+ 						int w = 1920, h = 1080;
+ 						int cur = atv_current_target (plat, &w, &h);
 --- a/fps_class.c
 +++ b/fps_class.c
 @@ -562,6 +562,9 @@
