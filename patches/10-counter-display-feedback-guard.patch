@@ -12,10 +12,7 @@
  #endif
 --- a/fps_class.c
 +++ b/fps_class.c
-@@ -581,2 +581,30 @@
- 	return display_hz;
- }
-+
+@@ -584,1 +584,29 @@
 +/* Prevent a display-paced counter from overturning a confirmed fast decision.
 + * Both decoder declarations must agree with the accepted rate, and the
 + * measured value must be close to exactly twice the current display rate. */
@@ -44,6 +41,7 @@
 +	return duration_rate;
 +}
 +
+ /* Вердикт подачи видео-слоя (см. fps_class.h). */
 --- a/afrd.c
 +++ b/afrd.c
 @@ -6344,1 +6344,20 @@
