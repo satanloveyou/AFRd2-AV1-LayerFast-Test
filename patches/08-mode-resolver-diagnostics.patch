@@ -1,6 +1,6 @@
 --- a/afrd.c
 +++ b/afrd.c
-@@
+@@ -2090,8 +2090,36 @@
  	display_mode_t best;
  	char nm [32];
  	int mhz = 0;
@@ -41,9 +41,3 @@
 +
 +	if (select_rc != 0)
  	{
-@@
- 	}
- 
-+	trace (1, "DIAG selected: %s rate="HZ_FMT"\n", nm, HZ_ARGS (mhz));
-+
- 	/* Идентификатор для решений цикла — индекс в списке (см. atv_current_target) */

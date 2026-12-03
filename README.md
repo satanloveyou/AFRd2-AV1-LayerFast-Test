@@ -2,7 +2,7 @@
 
 Private experiment for the Tanix W2 Ultra (Amlogic S905W2, Android 11, ARMv7 userspace, Magisk 24.3).
 
-The build is based on public AFRd2 upstream commit `edcd8ab48be83dc4d22ac248d08f2bf314095206`, then applies the Resolution Match and experimental SurfaceFlinger AV1 fast-path patches from `patches/AFRd2-AV1-Patches.tar.gz`, followed by patches 03-07, including the decoder-reset retention, 24/25 Hz feedback guard, and live-layer stop guard.
+The build is based on public AFRd2 upstream commit `edcd8ab48be83dc4d22ac248d08f2bf314095206`, then applies the Resolution Match and experimental SurfaceFlinger AV1 fast-path patches from `patches/AFRd2-AV1-Patches.tar.gz`, followed by patches 03-08, including the decoder-reset retention, 24/25 Hz feedback guard, and live-layer stop guard.
 
 ## What the test changes
 
