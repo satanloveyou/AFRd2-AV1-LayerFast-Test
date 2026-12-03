@@ -12,8 +12,8 @@
  #endif
 --- a/fps_class.c
 +++ b/fps_class.c
-@@ -557,4 +557,31 @@
- 	return ga != gb;
+@@ -581,3 +581,31 @@
+ 	return display_hz;
  }
  
 +/* Prevent a display-paced counter from overturning a confirmed fast decision.
@@ -43,7 +43,7 @@
 +
 +	return duration_rate;
 +}
- 
++
 --- a/afrd.c
 +++ b/afrd.c
 @@ -6344,1 +6344,20 @@
