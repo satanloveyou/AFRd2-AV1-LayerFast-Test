@@ -1,0 +1,111 @@
+--- a/fps_class.h
++++ b/fps_class.h
+@@ -292,3 +292,9 @@
+ int fps_fb_declared_hz (int measured_hz, int declared_hz);
+ 
++/* Guard a doubled counter only when the integer frame-rate declaration and
++ * frame duration agree with the accepted decision and current display. */
++int fps_guard_counter_display_double (int measured_hz, int display_hz,
++                                      int accepted_hz, int declared_fps,
++                                      unsigned declared_dur);
++
+ #endif
+--- a/fps_class.c
++++ b/fps_class.c
+@@ -557,2 +557,31 @@
+ 	return ga != gb;
+ }
++
++/* Prevent a display-paced counter from overturning a confirmed fast decision.
++ * Both decoder declarations must agree with the accepted rate, and the
++ * measured value must be close to exactly twice the current display rate. */
++int fps_guard_counter_display_double (int measured_hz, int display_hz,
++                                      int accepted_hz, int declared_fps,
++                                      unsigned declared_dur)
++{
++	int declared_rate = fps_declared_class (declared_fps);
++	int duration_rate = declared_dur
++	                    ? fps_classify (96000.0 / (double) declared_dur) : 0;
++
++	if ((measured_hz <= 0) || (display_hz <= 0) || (accepted_hz <= 0) ||
++	    (declared_rate <= 0) || (duration_rate <= 0))
++		return measured_hz;
++
++	if (fps_group_differs (declared_rate, duration_rate) ||
++	    fps_group_differs (accepted_hz, declared_rate) ||
++	    fps_group_differs (accepted_hz, duration_rate) ||
++	    fps_group_differs (accepted_hz, display_hz))
++		return measured_hz;
++
++	if (((long long) measured_hz * 100 < (long long) display_hz * 185) ||
++	    ((long long) measured_hz * 100 > (long long) display_hz * 215))
++		return measured_hz;
++
++	return duration_rate;
++}
+ 
+--- a/afrd.c
++++ b/afrd.c
+@@ -6342,3 +6342,21 @@
+ 				}
+ 
+ 				/* Счётчик кадров AV1-тракта завышен на ~5 % (§14.2): 24 к/с
++ 
++ 				/* Счётчик, подтверждённый двумя полями декодера, не должен
++ 				 * отменяться удвоенной оценкой, совпавшей с текущей частотой
++ 				 * дисплея. На текущем режиме слой уже не различает cadence.
++ 				 * AV1 исключён: его объявленные поля на этом тракте ненадёжны. */
++ 				if (fast_applied && (fast_class > 0) && !strstr (v0.device, "av1"))
++ 				{
++ 					int display_hz = atv14_mode_hz (plat, cur_sf_id);
++ 					int guarded_hz = fps_guard_counter_display_double (
++ 						hz, display_hz, fast_class, (int) v0.decl_fps,
++ 						v0.decl_dur);
++ 					if (guarded_hz != hz)
++ 					{
++ 						trace (0, "замер " HZ_FMT " Гц похож на удвоение "
++ 						       "дисплея " HZ_FMT " Гц; frame rate и frame dur "
++ 						       "подтверждают " HZ_FMT " Гц — сохраняю решение\n",
++ 						       HZ_ARGS (hz), HZ_ARGS (display_hz),
++ 						       HZ_ARGS (guarded_hz));
++ 						hz = guarded_hz;
++ 					}
++ 				}
++ 
+ 				/* Счётчик кадров AV1-тракта завышен на ~5 % (§14.2): 24 к/с
+--- /dev/null
++++ b/tests/test_fps_counter_display_guard.c
+@@ -0,0 +1,26 @@
++#include <assert.h>
++#include <stdio.h>
++#include "../fps_class.h"
++
++int main (void)
++{
++	int hz30 = fps_classify (30.0);
++	int hz2997 = fps_classify (29.97);
++	int hz5994 = fps_classify (59.94);
++	int hz60 = fps_classify (60.0);
++	int fixed;
++
++	fixed = fps_guard_counter_display_double (hz5994, hz30, hz2997, 30, 3200);
++	assert (fixed == hz30);
++	assert (!fps_group_differs (fixed, hz2997));
++
++	assert (fps_guard_counter_display_double (hz5994, hz60, hz2997, 30, 3200) == hz5994);
++	assert (fps_guard_counter_display_double (hz5994, hz30, hz2997, 60, 1600) == hz5994);
++	assert (fps_guard_counter_display_double (hz5994, hz30, hz2997, 30, 1600) == hz5994);
++	assert (fps_guard_counter_display_double (hz5994, hz30, hz2997, 30, 0) == hz5994);
++	assert (fps_guard_counter_display_double (hz30, hz30, hz2997, 30, 3200) == hz30);
++	assert (fps_guard_counter_display_double (hz5994, hz30, 0, 30, 3200) == hz5994);
++
++	puts ("fps counter/display feedback guard: OK");
++	return 0;
++}
+--- a/tests/run_tests.sh
++++ b/tests/run_tests.sh
+@@ -12,3 +12,4 @@
+ run test_fps_class fps_class.c
+ run test_fps_display_guard fps_class.c
++run test_fps_counter_display_guard fps_class.c
+ run test_fps_env fps_env.c fps_class.c

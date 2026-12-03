@@ -12,6 +12,7 @@ on:
       - "patches/06-counter-reset-and-24-25-guard.patch"
       - "patches/07-live-layer-stop-guard.patch"
       - "patches/08-mode-resolver-diagnostics.patch"
+      - "patches/10-counter-display-feedback-guard.patch"
       - "packaging/**"
       - "README.md"
 
@@ -69,6 +70,8 @@ jobs:
           patch --batch --forward -p1 < "$GITHUB_WORKSPACE/patches/07-live-layer-stop-guard.patch"
           patch --dry-run --batch --forward -p1 < "$GITHUB_WORKSPACE/patches/08-mode-resolver-diagnostics.patch"
           patch --batch --forward -p1 < "$GITHUB_WORKSPACE/patches/08-mode-resolver-diagnostics.patch"
+          patch --dry-run --batch --forward -p1 < "$GITHUB_WORKSPACE/patches/10-counter-display-feedback-guard.patch"
+          patch --batch --forward -p1 < "$GITHUB_WORKSPACE/patches/10-counter-display-feedback-guard.patch"
 
       - name: Host syntax check and tests
         working-directory: upstream
