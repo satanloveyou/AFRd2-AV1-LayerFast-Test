@@ -1,0 +1,49 @@
+--- a/afrd.c
++++ b/afrd.c
+@@
+ 	display_mode_t best;
+ 	char nm [32];
+ 	int mhz = 0;
+-	if (modes_select_by_hz (g_modes, g_modes_n, hz, w, h,
+-	                        g_current_mode.interlaced, g_mode_prefer_exact,
+-	                        floor, rate_allowed_cb, NULL,
+-	                        &best, nm, sizeof (nm), &mhz) != 0)
++	int select_rc = modes_select_by_hz (g_modes, g_modes_n, hz, w, h,
++	                                    g_current_mode.interlaced, g_mode_prefer_exact,
++	                                    floor, rate_allowed_cb, NULL,
++	                                    &best, nm, sizeof (nm), &mhz);
++
++	/* Диагностика выбора режима на Android 10/11. Нужна, чтобы различить
++	 * отказ точного 30 Гц из-за геометрии/развёртки, порога mode.min.hz.list
++	 * или mode.blacklist.rates и обычный выбор кратного режима 60 Гц. */
++	trace (1, "DIAG resolver: video="HZ_FMT" геометрия=%dx%d interlaced=%d "
++	       "current=%s exact=%d floor="HZ_FMT" modes=%d rc=%d\n",
++	       HZ_ARGS (hz), w, h, g_current_mode.interlaced,
++	       g_current_mode.name, g_mode_prefer_exact, HZ_ARGS (floor),
++	       g_modes_n, select_rc);
++	for (int j = 0; j < g_modes_n; j++)
++	{
++		if ((g_modes [j].width != w) || (g_modes [j].height != h))
++			continue;
++
++		display_mode_t candidate = g_modes [j];
++		int nominal_hz = display_mode_hz (&candidate);
++		display_mode_set_hz (&candidate, hz);
++		int selected_hz = display_mode_hz (&candidate);
++		bool scan_ok = (g_modes [j].interlaced == g_current_mode.interlaced);
++		bool floor_ok = !floor || (selected_hz >= floor);
++		bool rate_ok = rate_allowed_cb (selected_hz, NULL);
++		trace (1, "DIAG candidate: %s scan=%d floor=%d allowed=%d "
++		       "nominal="HZ_FMT" selected="HZ_FMT"\n",
++		       g_modes [j].name, scan_ok, floor_ok, rate_ok,
++		       HZ_ARGS (nominal_hz), HZ_ARGS (selected_hz));
++	}
++
++	if (select_rc != 0)
+ 	{
+@@
+ 	}
+ 
++	trace (1, "DIAG selected: %s rate="HZ_FMT"\n", nm, HZ_ARGS (mhz));
++
+ 	/* Идентификатор для решений цикла — индекс в списке (см. atv_current_target) */

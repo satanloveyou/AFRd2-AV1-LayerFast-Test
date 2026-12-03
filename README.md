@@ -19,6 +19,10 @@ The build is based on public AFRd2 upstream commit `edcd8ab48be83dc4d22ac248d08f
 
 The fast path polls every 800 ms. The expected first decision around 3.4 seconds for 29.97 fps is an estimate, not a measured guarantee.
 
+## 30 fps resolver diagnostics
+
+This diagnostic build adds `DIAG resolver`, `DIAG candidate`, and `DIAG selected` entries. On the Tanix W2 Ultra these show the exact input geometry/interlace state and whether a 30 Hz candidate is rejected by the per-player minimum-rate setting or blacklist. It is an instrumented test build, not a production fix.
+
 ## Build
 
 GitHub Actions builds the ARMv7 Magisk package with Android NDK r26d. Run the **Build Magisk 24.3 module** workflow manually.
