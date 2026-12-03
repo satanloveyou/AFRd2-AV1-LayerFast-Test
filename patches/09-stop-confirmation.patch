@@ -1,6 +1,6 @@
 --- a/guard.h
 +++ b/guard.h
-@@ -23,3 +23,10 @@
+@@ -58,3 +58,10 @@
  int guard_recover_hz (bool prev_switched, uint32_t prev_original_hz);
  
 +/* Подтверждение остановки: декодер и слой должны оставаться неактивными
@@ -13,7 +13,7 @@
  #endif
 --- a/guard.c
 +++ b/guard.c
-@@ -56,2 +56,29 @@
+@@ -65,2 +65,29 @@
  	return (int) prev_original_hz;
  }
 +
