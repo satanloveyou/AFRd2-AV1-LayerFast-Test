@@ -1,0 +1,151 @@
+--- a/guard.h
++++ b/guard.h
+@@ -23,3 +23,10 @@
+ int guard_recover_hz (bool prev_switched, uint32_t prev_original_hz);
+ 
++/* Подтверждение остановки: декодер и слой должны оставаться неактивными
++ * непрерывно весь confirm_ms; любой активный источник сбрасывает таймер. */
++bool guard_stop_confirm (bool video_was_active, bool decoder_active,
++                         bool layer_active, unsigned long long now_us,
++                         unsigned long long *missing_since_us,
++                         unsigned int confirm_ms);
++
+ #endif
+--- a/guard.c
++++ b/guard.c
+@@ -56,2 +56,29 @@
+ 	return (int) prev_original_hz;
+ }
++
++bool guard_stop_confirm (bool video_was_active, bool decoder_active,
++                         bool layer_active, unsigned long long now_us,
++                         unsigned long long *missing_since_us,
++                         unsigned int confirm_ms)
++{
++	if (!missing_since_us)
++		return false;
++
++	if (!video_was_active || decoder_active || layer_active)
++	{
++		*missing_since_us = 0;
++		return false;
++	}
++
++	if (!*missing_since_us || (now_us < *missing_since_us))
++	{
++		*missing_since_us = now_us ? now_us : 1;
++		return false;
++	}
++
++	if ((now_us - *missing_since_us) < (unsigned long long) confirm_ms * 1000ULL)
++		return false;
++
++	*missing_since_us = 0;
++	return true;
++}
+--- a/afrd.c
++++ b/afrd.c
+@@ -4437,4 +4437,5 @@
+ 	unsigned long long layer_stop_keep_until_us = 0;
+ 	unsigned long long layer_stop_log_us = 0;
++	unsigned long long layer_stop_missing_since_us = 0;
+ 
+ 	/* Заморозка счётчика кадров (AV1 и т.п.): сколько живём без роста и
+@@ -5121,4 +5122,6 @@
+ 		if (new_video)
+ 			layer_stop_keep_until_us = 0;
++		if (new_video)
++			layer_stop_missing_since_us = 0;
+ 
+ 		/* Провал декодера при смене ролика длится ~650 мс (замер §47.7), а
+@@ -5129,3 +5130,5 @@
+ 			int active_rc = vdec_probe_active (plat->vdec_status, &again_active);
++			if (active_rc != 0)
++				layer_stop_missing_since_us = 0;
+ 			bool layer_live = !new_video && video && held &&
+@@ -5162,4 +5165,5 @@
+ 				unsigned long long now = now_us ();
+ 				layer_stop_keep_until_us = now + 1000000ULL;
++				layer_stop_missing_since_us = 0;
+ 				if (!layer_stop_log_us ||
+ 				    ((now - layer_stop_log_us) >= 10000000ULL))
+@@ -5176,4 +5182,25 @@
+ 			else if ((active_rc == 0) && (again_active == new_video))
+ 			{
++				/* На ATV11 vdec_status может кратко показать "No vdec"
++				 * при продолжающемся ролике. И один замер SurfaceFlinger
++				 * может не дать свежую метку из-за задержки dumpsys/слоя.
++				 * Не возвращаем 60 Гц после единственной неудачной пробы:
++				 * оба источника должны молчать непрерывно 2500 мс. */
++				if (!new_video && video && held)
++				{
++					unsigned long long before = layer_stop_missing_since_us;
++					bool stop_confirmed = guard_stop_confirm (
++						video, again_active, layer_live, now_us (),
++						&layer_stop_missing_since_us, 2500);
++					if (!stop_confirmed)
++					{
++						if (!before && layer_stop_missing_since_us)
++							trace (1, "декодер исчез, видеослой пока не подтвердил остановку - проверю повторно\\n");
++						continue;
++					}
++
++					trace (0, "декодер и видеослой неактивны 2500 мс - остановка подтверждена\\n");
++				}
++				layer_stop_missing_since_us = 0;
+ 				video = new_video;
+ 				layer_stop_keep_until_us = 0;
+--- a/tests/run_tests.sh
++++ b/tests/run_tests.sh
+@@ -23,4 +23,5 @@
+ run test_stuck stuck.c
+ run test_guard guard.c
++run test_guard_stop_confirm guard.c
+ run test_seq seq.c fps_class.c
+ run test_pause pause.c
+--- /dev/null
++++ b/tests/test_guard_stop_confirm.c
+@@ -0,0 +1,43 @@
++#include <assert.h>
++#include <stdio.h>
++#include "../guard.h"
++
++int main (void)
++{
++	unsigned long long missing = 0;
++
++	assert (!guard_stop_confirm (true, false, false, 1000000ULL,
++	                             &missing, 2500));
++	assert (missing == 1000000ULL);
++	assert (!guard_stop_confirm (true, false, false, 3499999ULL,
++	                             &missing, 2500));
++	assert (guard_stop_confirm (true, false, false, 3500000ULL,
++	                            &missing, 2500));
++	assert (missing == 0);
++
++	assert (!guard_stop_confirm (true, false, false, 5000000ULL,
++	                             &missing, 2500));
++	assert (!guard_stop_confirm (true, false, true, 6000000ULL,
++	                             &missing, 2500));
++	assert (missing == 0);
++	assert (!guard_stop_confirm (true, false, false, 7000000ULL,
++	                             &missing, 2500));
++	assert (!guard_stop_confirm (true, false, false, 9499999ULL,
++	                             &missing, 2500));
++	assert (guard_stop_confirm (true, false, false, 9500000ULL,
++	                            &missing, 2500));
++
++	assert (!guard_stop_confirm (true, false, false, 11000000ULL,
++	                             &missing, 2500));
++	assert (!guard_stop_confirm (true, true, false, 12000000ULL,
++	                             &missing, 2500));
++	assert (missing == 0);
++	assert (!guard_stop_confirm (true, false, false, 13000000ULL,
++	                             &missing, 2500));
++	assert (!guard_stop_confirm (false, false, false, 14000000ULL,
++	                             &missing, 2500));
++	assert (missing == 0);
++
++	puts ("guard stop confirmation: OK");
++	return 0;
++}
