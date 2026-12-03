@@ -1,0 +1,113 @@
+--- a/afrd.c
++++ b/afrd.c
+@@ -5085,6 +5085,7 @@
+ 				if (!own_reset)
+ 				{
++					cadence_expect_ms = 0;
+ 					seq_new_video (&seq);
+ 					/* Сверка источников относится к текущему видео: у нового
+ 					 * счётчик и подача — другие числа, а «сообщили один раз»
+@@ -2087,6 +2088,42 @@
+ 		return -1;
+ 	}
+ 
++	/* Диагностика выбора на Android 10/11: при одинаковой частоте два вызова
++	 * mode_resolve не должны выбирать разные режимы, если входы не изменились.
++	 * Печатаем геометрию, порог плеера и пригодность каждого кандидата. */
++	trace (1, "ATV11 подбор: контент " HZ_FMT " Гц, геометрия %dx%d%s, "
++	       "текущий %s, порог " HZ_FMT " Гц для %s, exact=%d, режимов=%d, "
++	       "blacklist=%d\n",
++	       HZ_ARGS (hz), w, h, g_current_mode.interlaced ? "i" : "p",
++	       g_current_mode.name [0] ? g_current_mode.name : "?",
++	       HZ_ARGS (floor), g_cur_pkg [0] ? g_cur_pkg : "?",
++	       g_mode_prefer_exact, g_modes_n, g_mode_blacklist_rates_count);
++	if (hz > 0)
++	{
++		for (int i = 0; i < g_modes_n; i++)
++		{
++			const display_mode_t *m = &g_modes [i];
++			if ((m->width != w) || (m->height != h) ||
++			    (m->interlaced != g_current_mode.interlaced))
++				continue;
++
++			unsigned rate_n = 1;
++			unsigned rate = ((unsigned)m->framerate << 16) / (unsigned)hz;
++			while (rate > 0x180)
++			{
++				rate_n++;
++				rate = ((unsigned)m->framerate << 16) /
++				       ((unsigned)hz * rate_n);
++			}
++			unsigned delta = (unsigned)abs ((int)(rate - 0x100));
++			bool floor_ok = !floor ||
++			                (display_mode_hz ((display_mode_t *)m) >= floor);
++			display_mode_t planned = *m;
++			display_mode_set_hz (&planned, hz);
++			int planned_hz = display_mode_hz (&planned);
++			bool planned_ok = rate_allowed_cb (planned_hz, NULL);
++			planned.fractional = !planned.fractional;
++			int alternate_hz = display_mode_hz (&planned);
++			bool alternate_ok = rate_allowed_cb (alternate_hz, NULL);
++
++			trace (1, "\tкандидат %s: x%u delta=%u floor=%s, основной "
++			       HZ_FMT " Гц allowed=%s, альтернативный " HZ_FMT
++			       " Гц allowed=%s\n",
++			       m->name, rate_n, delta, floor_ok ? "да" : "нет",
++			       HZ_ARGS (planned_hz), planned_ok ? "да" : "нет",
++			       HZ_ARGS (alternate_hz), alternate_ok ? "да" : "нет");
++		}
++	}
++
+ 	display_mode_t best;
+ 	char nm [32];
+ 	int mhz = 0;
+@@ -5105,6 +5142,7 @@
+ 				if (!own_reset)
+ 				{
++					cadence_expect_ms = 0;
+ 					seq_new_video (&seq);
+ 					/* Сверка источников относится к текущему видео: у нового
+ 					 * счётчик и подача — другие числа, а «сообщили один раз»
+@@ -6095,6 +6133,8 @@
+ 					else if ((dclass > 0) && !counter_pending)
+ 					{
++						/* Сразу задаём период контента: таймер подачи может сработать
++						 * раньше первого полного замера огибающей. */
++						cadence_expect_ms = (256000 + dclass / 2) / dclass;
+ 						int w = 1920, h = 1080;
+ 						int cur = atv_current_target (plat, &w, &h);
+@@ -5610,6 +5650,12 @@
+ 			int pm = 0, md = 0, gap = 0;
+ 			int gap_thr = cfg_get_int ("fps.feed.gap.pct", 10);
+ 			int expect_ms = cadence_expect_ms;
++			if (expect_ms <= 0)
++			{
++				trace (2, "проверка подачи отложена: частота контента ещё не определена\n");
++				goto cadence_done;
++			}
+ 			int verdict = atv14_cadence_verdict (expect_ms, &pm, &md, &gap);
+--- a/fps_class.c
++++ b/fps_class.c
+@@ -562,6 +562,9 @@
+ int fps_cadence_verdict (int median_ms, int period_ms, int expect_ms,
+                          int gap_pct, int gap_thr)
+ {
++	if (expect_ms <= 0)
++		return FPS_CADENCE_OK;
++
+ 	double base = (expect_ms > period_ms) ? (double) expect_ms : (double) period_ms;
+ 
+ 	if (base <= 0.0)
+--- a/tests/test_fps_class.c
++++ b/tests/test_fps_class.c
+@@ -541,6 +541,9 @@
+ 	assert(fps_cadence_verdict(42, 17, 42, 19, 10) == FPS_CADENCE_UNEVEN);
+ 	assert(fps_cadence_verdict(84, 17, 42, 0, 10) == FPS_CADENCE_HALVED);
+ 
++	/* Без частоты контента нельзя объявлять 30 fps «подачей вдвое реже» на 60 Гц. */
++	assert(fps_cadence_verdict(33, 17, 0, 0, 10) == FPS_CADENCE_OK);
++	assert(fps_cadence_verdict(33, 17, 17, 0, 10) == FPS_CADENCE_HALVED);
++
+ 	/* Нет данных — OK, лечить нечего. */
+ 	assert(fps_cadence_verdict(0, 0, 0, 99, 10) == FPS_CADENCE_OK);
+ }
