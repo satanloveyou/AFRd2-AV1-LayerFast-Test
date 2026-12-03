@@ -12,10 +12,10 @@
  #endif
 --- a/fps_class.c
 +++ b/fps_class.c
-@@ -581,3 +581,31 @@
+@@ -581,2 +581,30 @@
  	return display_hz;
  }
- 
++
 +/* Prevent a display-paced counter from overturning a confirmed fast decision.
 + * Both decoder declarations must agree with the accepted rate, and the
 + * measured value must be close to exactly twice the current display rate. */
