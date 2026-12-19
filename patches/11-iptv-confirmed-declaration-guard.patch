@@ -1,21 +1,16 @@
 --- a/fps_class.h
 +++ b/fps_class.h
-@@ -292,5 +292,9 @@
- int fps_guard_counter_display_double (int measured_hz, int display_hz,
-                                       int accepted_hz, int declared_fps,
-                                       unsigned declared_dur);
+@@ -280,3 +280,7 @@
+ bool fps_group_differs (int a_hz, int b_hz);
  
 +/* Keep the initial decision while both decoder declarations confirm it. */
 +int fps_guard_confirmed_declared (int measured_hz, int fast_hz,
 +                                  int declared_fps, unsigned declared_dur);
 +
- #endif
+ int fps_rate_hz (int index);
 --- a/fps_class.c
 +++ b/fps_class.c
-@@ -584,4 +584,31 @@
- 	return duration_rate;
- }
- 
+@@ -590,1 +590,28 @@
 +/* A single envelope window can be display-paced on live streams.
 + * Keep the fast decision only for a 25/30 disagreement and only while BOTH
 + * decoder declarations independently identify that same fast rate. */
@@ -46,15 +41,18 @@
  /* Вердикт подачи видео-слоя (см. fps_class.h). */
 --- a/afrd.c
 +++ b/afrd.c
-@@ -4230,1 +4230,2 @@
+@@ -4230,2 +4230,3 @@
  	vdec_status_t v0;
 +	unsigned decoder_declared_dur = 0;
-@@ -4933,1 +4934,2 @@
+ 	/* R61: состояние выбора канала vdec_status (растущий счётчик) */
+@@ -4933,3 +4934,4 @@
  		vdec_fails = 0;
 +		decoder_declared_dur = v0.decl_dur;
-@@ -6296,1 +6298,19 @@
+ 
+ 		bool new_video = v0.active;
+@@ -6296,3 +6297,21 @@
  				hz = env_hz;
-+
+ 
 +				/* IPTV counter windows can become display-paced after the
 +				 * initial fast decision (25 fps -> measured 29.97 at 30 Hz).
 +				 * Retain the fast rate only while frame rate AND frame dur
@@ -72,6 +70,8 @@
 +						hz = guarded;
 +					}
 +				}
++
+ 				if (av1_off > 0.0)
 --- /dev/null
 +++ b/tests/test_fps_confirmed_declared.c
 @@ -0,0 +1,21 @@
@@ -98,6 +98,7 @@
 +}
 --- a/tests/run_tests.sh
 +++ b/tests/run_tests.sh
-@@ -14,1 +14,2 @@
+@@ -14,3 +14,4 @@
  run test_fps_counter_display_guard fps_class.c
 +run test_fps_confirmed_declared fps_class.c
+ run test_fps_env fps_env.c fps_class.c
