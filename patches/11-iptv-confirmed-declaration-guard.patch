@@ -1,20 +1,18 @@
 --- a/fps_class.h
 +++ b/fps_class.h
-@@ -280,7 +280,11 @@
- /* Разные ли группы у двух частот (fps_rate_group): 23.976 и 24 — одна группа,
-  * 24 и 30 — разные. Слева ноль означает «сравнивать нечего» -> false. */
- bool fps_group_differs (int a_hz, int b_hz);
+@@ -292,5 +292,9 @@
+ int fps_guard_counter_display_double (int measured_hz, int display_hz,
+                                       int accepted_hz, int declared_fps,
+                                       unsigned declared_dur);
  
 +/* Keep the initial decision while both decoder declarations confirm it. */
 +int fps_guard_confirmed_declared (int measured_hz, int fast_hz,
 +                                  int declared_fps, unsigned declared_dur);
 +
- int fps_rate_hz (int index);
- const char *fps_rate_name (int index);
- int fps_rate_index_for_hz (int hz);
+ #endif
 --- a/fps_class.c
 +++ b/fps_class.c
-@@ -557,5 +557,25 @@
+@@ -557,5 +557,32 @@
  
  	return ga != gb;
  }
@@ -49,7 +47,7 @@
  /* Вердикт подачи видео-слоя (см. fps_class.h). */
 --- a/afrd.c
 +++ b/afrd.c
-@@ -6296,1 +6296,15 @@
+@@ -6296,1 +6296,19 @@
  				hz = env_hz;
 +
 +				/* IPTV counter windows can become display-paced after the
