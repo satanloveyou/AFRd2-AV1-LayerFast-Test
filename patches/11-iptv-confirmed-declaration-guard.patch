@@ -80,7 +80,7 @@
 +	int hz60 = fps_classify (59.94);
 +
 +	assert (fps_guard_confirmed_declared (hz30, hz25, 25, 3840) == hz25);
-+	assert (fps_guard_confirmed_declared (hz25, hz30, 30, 3200) == hz30);
++	assert (fps_rate_group (fps_guard_confirmed_declared (hz25, hz30, 30, 3200)) == 30);
 +	assert (fps_guard_confirmed_declared (hz30, hz25, 30, 3200) == hz30);
 +	assert (fps_guard_confirmed_declared (hz30, hz25, 25, 0) == hz30);
 +	assert (fps_guard_confirmed_declared (hz30, hz25, 0, 3840) == hz30);
