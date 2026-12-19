@@ -12,9 +12,8 @@
  #endif
 --- a/fps_class.c
 +++ b/fps_class.c
-@@ -557,5 +557,32 @@
- 
- 	return ga != gb;
+@@ -584,4 +584,31 @@
+ 	return duration_rate;
  }
  
 +/* A single envelope window can be display-paced on live streams.
@@ -93,9 +92,6 @@
 +}
 --- a/tests/run_tests.sh
 +++ b/tests/run_tests.sh
-@@ -13,4 +13,5 @@
- run test_fps_class fps_class.c
- run test_fps_display_guard fps_class.c
+@@ -14,1 +14,2 @@
  run test_fps_counter_display_guard fps_class.c
 +run test_fps_confirmed_declared fps_class.c
- run test_fps_env fps_env.c fps_class.c
