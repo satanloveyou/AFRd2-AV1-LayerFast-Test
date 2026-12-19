@@ -46,7 +46,15 @@
  /* Вердикт подачи видео-слоя (см. fps_class.h). */
 --- a/afrd.c
 +++ b/afrd.c
-@@ -6296,1 +6296,19 @@
+@@ -4230,1 +4230,2 @@
+ 	vdec_status_t v0;
++	unsigned decoder_declared_dur = 0;
++@@ -4933,3 +4934,4 @@
+ 		vdec_fails = 0;
+ 
+ 		bool new_video = v0.active;
++		decoder_declared_dur = v0.decl_dur;
++@@ -6296,1 +6298,19 @@
  				hz = env_hz;
 +
 +				/* IPTV counter windows can become display-paced after the
@@ -57,7 +65,7 @@
 +				if (fast_applied && (fast_class > 0) && !strstr (v0.device, "av1"))
 +				{
 +					int guarded = fps_guard_confirmed_declared (
-+						hz, fast_class, (int) v0.decl_fps, v0.decl_dur);
++						hz, fast_class, (int) v0.decl_fps, decoder_declared_dur);
 +					if (guarded != hz)
 +					{
 +						trace (0, "огибающая " HZ_FMT " Гц расходится с подтвержденным "
