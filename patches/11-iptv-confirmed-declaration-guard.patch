@@ -1,0 +1,103 @@
+--- a/fps_class.h
++++ b/fps_class.h
+@@ -280,7 +280,11 @@
+ /* Разные ли группы у двух частот (fps_rate_group): 23.976 и 24 — одна группа,
+  * 24 и 30 — разные. Слева ноль означает «сравнивать нечего» -> false. */
+ bool fps_group_differs (int a_hz, int b_hz);
+ 
++/* Keep the initial decision while both decoder declarations confirm it. */
++int fps_guard_confirmed_declared (int measured_hz, int fast_hz,
++                                  int declared_fps, unsigned declared_dur);
++
+ int fps_rate_hz (int index);
+ const char *fps_rate_name (int index);
+ int fps_rate_index_for_hz (int hz);
+--- a/fps_class.c
++++ b/fps_class.c
+@@ -557,5 +557,25 @@
+ 
+ 	return ga != gb;
+ }
+ 
++/* A single envelope window can be display-paced on live streams.
++ * Keep the fast decision only for a 25/30 disagreement and only while BOTH
++ * decoder declarations independently identify that same fast rate. */
++int fps_guard_confirmed_declared (int measured_hz, int fast_hz,
++                                  int declared_fps, unsigned declared_dur)
++{
++	int declared_rate = fps_declared_class (declared_fps);
++	int duration_rate = declared_dur
++	                    ? fps_classify (96000.0 / (double) declared_dur) : 0;
++	int measured_group = fps_rate_group (measured_hz);
++	int fast_group = fps_rate_group (fast_hz);
++
++	if ((measured_hz <= 0) || (fast_hz <= 0) ||
++	    (declared_rate <= 0) || (duration_rate <= 0))
++		return measured_hz;
++
++	if (!((measured_group == 25 && fast_group == 30) ||
++	      (measured_group == 30 && fast_group == 25)))
++		return measured_hz;
++
++	if (fps_group_differs (fast_hz, declared_rate) ||
++	    fps_group_differs (fast_hz, duration_rate))
++		return measured_hz;
++
++	return duration_rate;
++}
++
+ /* Вердикт подачи видео-слоя (см. fps_class.h). */
+--- a/afrd.c
++++ b/afrd.c
+@@ -6296,1 +6296,15 @@
+ 				hz = env_hz;
++
++				/* IPTV counter windows can become display-paced after the
++				 * initial fast decision (25 fps -> measured 29.97 at 30 Hz).
++				 * Retain the fast rate only while frame rate AND frame dur
++				 * independently confirm it. New channel declarations release
++				 * the guard; AV1 keeps its separate correction path. */
++				if (fast_applied && (fast_class > 0) && !strstr (v0.device, "av1"))
++				{
++					int guarded = fps_guard_confirmed_declared (
++						hz, fast_class, (int) v0.decl_fps, v0.decl_dur);
++					if (guarded != hz)
++					{
++						trace (0, "огибающая " HZ_FMT " Гц расходится с подтвержденным "
++						       "декодером решением " HZ_FMT " Гц — сохраняю режим\n",
++						       HZ_ARGS (hz), HZ_ARGS (guarded));
++						hz = guarded;
++					}
++				}
+--- /dev/null
++++ b/tests/test_fps_confirmed_declared.c
+@@ -0,0 +1,21 @@
++#include <assert.h>
++#include <stdio.h>
++#include "../fps_class.h"
++
++int main (void)
++{
++	int hz25 = fps_classify (25.0);
++	int hz30 = fps_classify (29.97);
++	int hz60 = fps_classify (59.94);
++
++	assert (fps_guard_confirmed_declared (hz30, hz25, 25, 3840) == hz25);
++	assert (fps_guard_confirmed_declared (hz25, hz30, 30, 3200) == hz30);
++	assert (fps_guard_confirmed_declared (hz30, hz25, 30, 3200) == hz30);
++	assert (fps_guard_confirmed_declared (hz30, hz25, 25, 0) == hz30);
++	assert (fps_guard_confirmed_declared (hz30, hz25, 0, 3840) == hz30);
++	assert (fps_guard_confirmed_declared (hz60, hz25, 25, 3840) == hz60);
++	assert (fps_guard_confirmed_declared (hz30, 0, 25, 3840) == hz30);
++
++	puts ("fps confirmed declaration guard: OK");
++	return 0;
++}
+--- a/tests/run_tests.sh
++++ b/tests/run_tests.sh
+@@ -13,4 +13,5 @@
+ run test_fps_class fps_class.c
+ run test_fps_display_guard fps_class.c
+ run test_fps_counter_display_guard fps_class.c
++run test_fps_confirmed_declared fps_class.c
+ run test_fps_env fps_env.c fps_class.c
